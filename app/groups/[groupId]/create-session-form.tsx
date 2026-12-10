@@ -2,55 +2,58 @@
 
 import { useActionState } from "react";
 import { createSession, type CreateSessionState } from "./actions";
+import { Notice, inputClass, primaryButton } from "../../_ui/ui";
 
 const initialState: CreateSessionState = { status: "idle" };
 
-export function CreateSessionForm({ groupId }: { groupId: string }) {
-  const [state, formAction, pending] = useActionState(
-    createSession,
-    initialState,
-  );
+export function CreateSessionForm({
+  groupId,
+  nextNumber,
+}: {
+  groupId: string;
+  nextNumber: number; // 다음에 만들어질 회차 번호 (버튼 글자용)
+}) {
+  const [state, formAction, pending] = useActionState(createSession, initialState);
+  const error = state.status === "error";
 
   return (
-    <form action={formAction} className="flex flex-col gap-2">
+    <form action={formAction} className="flex flex-col gap-3">
       <input type="hidden" name="groupId" value={groupId} />
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="flex flex-col gap-1">
-          <span className="text-sm font-medium">날짜</span>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="flex flex-col gap-2">
+          <label htmlFor="date" className="text-small font-semibold">
+            날짜
+          </label>
           <input
+            id="date"
             name="date"
             type="date"
             required
-            defaultValue={state.status === "error" ? state.date : ""}
-            className="rounded border border-gray-400 px-3 py-2"
+            defaultValue={error ? state.date : ""}
+            className={inputClass(false)}
           />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-sm font-medium">시작 시각 (한국 시간)</span>
+        </div>
+        <div className="flex flex-col gap-2">
+          <label htmlFor="time" className="text-small font-semibold">
+            시작 시각 (한국 시간)
+          </label>
           <input
+            id="time"
             name="time"
             type="time"
             required
-            defaultValue={state.status === "error" ? state.time : ""}
-            className="rounded border border-gray-400 px-3 py-2"
+            defaultValue={error ? state.time : ""}
+            className={inputClass(false)}
           />
-        </label>
-        <button
-          type="submit"
-          disabled={pending}
-          className="rounded bg-black px-3 py-2 text-white disabled:opacity-50"
-        >
-          {pending ? "만드는 중…" : "회차 만들기"}
-        </button>
+        </div>
       </div>
-      {state.status === "error" && (
-        <p role="alert" className="text-red-700">
-          {state.message}
-        </p>
-      )}
+      {error && <Notice kind="error">{state.message}</Notice>}
       {state.status === "created" && (
-        <p className="text-green-700">{state.at} 회차를 만들었어요.</p>
+        <Notice kind="done">{state.at} 회차를 만들었어요</Notice>
       )}
+      <button type="submit" disabled={pending} className={primaryButton}>
+        {pending ? "만드는 중…" : `${nextNumber}회차 만들기`}
+      </button>
     </form>
   );
 }

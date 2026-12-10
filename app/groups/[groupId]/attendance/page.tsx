@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { formatSeoulDateTime } from "@/lib/check-window";
@@ -7,27 +6,46 @@ import {
   summarizeAttendance,
   type AttendanceRecord,
 } from "@/lib/attendance-summary";
+import {
+  BackLink,
+  CohortPills,
+  DoneBadge,
+  EmptyNotice,
+  ErrorNotice,
+  Screen,
+  Stat,
+  parseCohort,
+} from "./parts";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // 운영자 전용 출석 현황 (S8). 로그인 안 한 사람은 proxy.ts가 /login으로 보낸다.
 // 모임에는 기수가 없다(D3). 표는 그 모임의 모든 회차, 멤버 옆에는 참가자의 기수(D12).
+// 화면 모양은 /drafts/a 시안(한 장짜리 표)을 따른다 (docs/design.md 6장).
+// 순서: 뒤로 가기 → 제목 → 기수 선택 → 숫자 요약 → 기록 표
 export default function AttendancePage({
   params,
+  searchParams,
 }: PageProps<"/groups/[groupId]/attendance">) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
-      <Suspense fallback={<p>불러오는 중…</p>}>
-        {params.then(({ groupId }) => (
-          <AttendanceContent groupId={groupId} />
+    <Screen>
+      <Suspense fallback={<p className="text-small text-text-muted">불러오는 중…</p>}>
+        {Promise.all([params, searchParams]).then(([{ groupId }, sp]) => (
+          <AttendanceContent groupId={groupId} cohort={parseCohort(sp.cohort)} />
         ))}
       </Suspense>
-    </main>
+    </Screen>
   );
 }
 
-async function AttendanceContent({ groupId }: { groupId: string }) {
+async function AttendanceContent({
+  groupId,
+  cohort,
+}: {
+  groupId: string;
+  cohort: number | null;
+}) {
   // proxy.ts가 먼저 막지만, 화면에서도 한 번 더 확인한다.
   const user = await getCurrentUser();
   if (!user) redirect("/login");
@@ -45,17 +63,20 @@ async function AttendanceContent({ groupId }: { groupId: string }) {
   if (!group) return <NotAllowed />;
 
   const completionMin: number | null = group.completion_min ?? null;
+  const hasCompletion = completionMin !== null;
+  const basePath = `/groups/${group.id}/attendance`;
 
   const header = (
-    <>
-      <Link href={`/groups/${group.id}`} className="text-sm text-gray-600 underline">
-        ← {group.name}
-      </Link>
-      <h1 className="text-xl font-bold">{group.name} 출석 현황</h1>
-      <p className="text-sm text-gray-700">
-        {completionMin ? `${completionMin}회 이상 출석하면 완주` : "완주 기준 없음"}
-      </p>
-    </>
+    <div className="flex flex-col gap-2">
+      <BackLink href={`/groups/${group.id}`} label={group.name} />
+      <div className="flex flex-col gap-1">
+        <h1 className="text-title font-bold">출석 현황</h1>
+        <p className="text-small text-text-muted">
+          {group.name} ·{" "}
+          {completionMin ? `${completionMin}회 이상 출석하면 완주` : "완주 기준 없음"}
+        </p>
+      </div>
+    </div>
   );
 
   const { data: sessions, error: sessionsError } = await supabase
@@ -65,11 +86,16 @@ async function AttendanceContent({ groupId }: { groupId: string }) {
     .order("number", { ascending: true });
   if (sessionsError) return <>{header}<LoadError /></>;
 
+  // 고를 것이 없는 상태에서는 기수 선택 자리를 비운다 (design.md 6-1)
   if (sessions.length === 0) {
     return (
       <>
         {header}
-        <p className="text-gray-600">아직 회차가 없어요. 모임 화면에서 회차를 먼저 만들어 주세요.</p>
+        <EmptyNotice
+          title="아직 회차가 없어요"
+          desc="모임 화면에서 회차를 먼저 만들어 주세요"
+          action={{ href: `/groups/${group.id}`, label: "모임으로 가기" }}
+        />
       </>
     );
   }
@@ -93,94 +119,109 @@ async function AttendanceContent({ groupId }: { groupId: string }) {
     };
   });
 
-  const summary = summarizeAttendance(
-    records,
-    sessions.map((s) => s.number),
-    completionMin,
-  );
-
-  if (summary.attendedMembers === 0) {
+  if (records.length === 0) {
     return (
       <>
         {header}
-        <p className="rounded border border-dashed border-gray-400 p-4 text-gray-600">
-          이 모임에는 아직 출석이 없어요
-        </p>
+        <EmptyNotice
+          title="이 모임에는 아직 출석이 없어요"
+          desc="멤버가 출석 링크로 체크하면 여기에 보여요"
+        />
       </>
     );
   }
+
+  // 고른 기수의 멤버만으로 요약과 표를 다시 계산한다. "기수 없음" 멤버는 "전체"에서만 보인다.
+  const sessionNumbers = sessions.map((s) => s.number);
+  const summary = summarizeAttendance(
+    cohort === null ? records : records.filter((r) => r.memberCohort === cohort),
+    sessionNumbers,
+    completionMin,
+  );
 
   return (
     <>
       {header}
 
-      <p className="rounded border border-gray-300 bg-gray-50 p-3 font-medium">
-        {summary.completedMembers !== null
-          ? `완주 ${summary.completedMembers}명 / 출석한 멤버 ${summary.attendedMembers}명 · 완주율 ${summary.completionRate}%`
-          : `출석한 멤버 ${summary.attendedMembers}명`}
-      </p>
-      <p className="text-sm text-gray-600">열 때마다 지금 기록으로 다시 계산해요.</p>
+      <CohortPills basePath={basePath} selected={cohort} />
 
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-center">
-          <thead>
-            <tr className="border-b border-gray-300">
-              <th className="p-2 text-left">멤버</th>
-              <th className="p-2">기수</th>
-              {sessions.map((s) => (
-                <th key={s.id} className="p-2">
-                  <div>{s.number}회차</div>
-                  <div className="text-xs font-normal text-gray-500">
-                    {formatSeoulDateTime(new Date(s.starts_at))}
-                  </div>
-                </th>
-              ))}
-              <th className="p-2">출석</th>
-            </tr>
-          </thead>
-          <tbody>
-            {summary.rows.map((row) => (
-              <tr key={row.memberId} className="border-b border-gray-200">
-                <td className="p-2 text-left">{row.memberName}</td>
-                <td className="p-2 text-sm">
-                  {row.memberCohort ? `${row.memberCohort}기` : (
-                    <span className="text-gray-400">기수 없음</span>
+      {summary.attendedMembers === 0 ? (
+        <EmptyNotice
+          title={`${cohort}기 멤버의 출석이 없어요`}
+          desc="다른 기수를 골라 보세요"
+          action={{ href: basePath, label: "전체 보기" }}
+        />
+      ) : (
+        <>
+          <dl className="grid grid-cols-3 gap-3">
+            {hasCompletion && <Stat label="완주" value={summary.completedMembers ?? 0} unit="명" />}
+            <Stat label="출석한 멤버" value={summary.attendedMembers} unit="명" />
+            {hasCompletion && <Stat label="완주율" value={summary.completionRate ?? 0} unit="%" />}
+          </dl>
+
+          {/* 기록 표: 있음 ○, 없음 빈칸, 칸을 색으로 채우지 않음. 표만 가로로 밀린다 */}
+          <div className="overflow-x-auto rounded-lg border border-line">
+            <table className="w-full border-collapse text-small tabular-nums">
+              <thead className="bg-card">
+                <tr className="h-12 border-b border-line text-text-muted">
+                  <th scope="col" className="sticky left-0 bg-card px-4 text-left font-normal">
+                    멤버
+                  </th>
+                  {sessions.map((s) => (
+                    <th
+                      key={s.id}
+                      scope="col"
+                      className="w-11 min-w-11 font-normal whitespace-nowrap"
+                      title={formatSeoulDateTime(new Date(s.starts_at))}
+                    >
+                      {s.number}회
+                    </th>
+                  ))}
+                  <th scope="col" className="px-3 font-normal whitespace-nowrap">출석</th>
+                  {hasCompletion && (
+                    <th scope="col" className="px-4 text-left font-normal whitespace-nowrap">완주</th>
                   )}
-                </td>
-                {row.attended.map((came, i) => (
-                  <td key={i} className="p-2" aria-label={came ? "출석" : "결석"}>
-                    {came ? "○" : ""}
-                  </td>
+                </tr>
+              </thead>
+              <tbody>
+                {summary.rows.map((row) => (
+                  <tr key={row.memberId} className="h-12 border-b border-line last:border-b-0">
+                    <th scope="row" className="sticky left-0 bg-bg px-4 text-left whitespace-nowrap">
+                      <span className="font-semibold">{row.memberName}</span>{" "}
+                      <span className="font-normal text-text-muted">
+                        {row.memberCohort ? `${row.memberCohort}기` : "기수 없음"}
+                      </span>
+                    </th>
+                    {row.attended.map((came, i) => (
+                      <td
+                        key={i}
+                        className="text-center text-body"
+                        aria-label={`${sessionNumbers[i]}회 ${came ? "출석" : "결석"}`}
+                      >
+                        {came ? "○" : ""}
+                      </td>
+                    ))}
+                    <td className="px-3 text-center font-semibold">{row.count}</td>
+                    {hasCompletion && (
+                      <td className="px-4">{row.completed && <DoneBadge />}</td>
+                    )}
+                  </tr>
                 ))}
-                <td className="p-2 whitespace-nowrap">
-                  {row.count}회
-                  {row.completed && (
-                    <span className="ml-2 rounded bg-green-100 px-2 py-0.5 text-green-800">
-                      완주
-                    </span>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+              </tbody>
+            </table>
+          </div>
+
+          <p className="text-small text-text-muted">열 때마다 지금 기록으로 다시 계산해요.</p>
+        </>
+      )}
     </>
   );
 }
 
 function NotAllowed() {
-  return (
-    <p className="rounded border border-red-600 bg-red-50 p-3 text-red-800">
-      볼 수 없는 모임이에요
-    </p>
-  );
+  return <ErrorNotice>볼 수 없는 모임이에요</ErrorNotice>;
 }
 
 function LoadError() {
-  return (
-    <p role="alert" className="text-red-700">
-      출석 현황을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요.
-    </p>
-  );
+  return <ErrorNotice>출석 현황을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요.</ErrorNotice>;
 }

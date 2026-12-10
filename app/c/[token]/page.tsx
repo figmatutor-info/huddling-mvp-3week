@@ -4,17 +4,19 @@ import { createClient } from "@/lib/supabase/server";
 import { formatSeoulDateTime, getCheckWindow } from "@/lib/check-window";
 import { MEMBER_DEVICE_COOKIE, hashDeviceToken } from "@/lib/member-device";
 import { CheckPanel, type ReturningMember } from "./check-panel";
+import { CheckCard, ClosedMessage, InvalidLinkMessage } from "./check-card";
+import { DarkScreen, Notice } from "../../_ui/ui";
 
-// 멤버가 여는 출석 체크 화면. 로그인이 필요 없다(D1).
+// 멤버가 여는 출석 체크 화면 (시안 A — 가운데 카드). 로그인이 필요 없다(D1).
 export default function CheckPage({ params }: PageProps<"/c/[token]">) {
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-col gap-4 p-6">
-      <Suspense fallback={<p>불러오는 중…</p>}>
+    <DarkScreen className="pt-8 pb-8">
+      <Suspense fallback={<p className="text-small text-text-muted">불러오는 중…</p>}>
         {params.then(({ token }) => (
           <CheckContent token={token} />
         ))}
       </Suspense>
-    </main>
+    </DarkScreen>
   );
 }
 
@@ -32,9 +34,9 @@ async function CheckContent({ token }: { token: string }) {
 
   if (error) {
     return (
-      <p role="alert" className="text-red-700">
-        화면을 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.
-      </p>
+      <CheckCard>
+        <Notice kind="error">화면을 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요</Notice>
+      </CheckCard>
     );
   }
 
@@ -42,9 +44,9 @@ async function CheckContent({ token }: { token: string }) {
 
   if (info.status === "invalid") {
     return (
-      <p className="rounded border border-red-600 bg-red-50 p-4 text-red-800">
-        없는 출석 링크예요
-      </p>
+      <CheckCard>
+        <InvalidLinkMessage />
+      </CheckCard>
     );
   }
 
@@ -54,15 +56,9 @@ async function CheckContent({ token }: { token: string }) {
       ? getCheckWindow(new Date(info.next_starts_at)).opensAt
       : null;
     return (
-      <div className="flex flex-col gap-2 rounded border border-gray-400 p-4">
-        <p className="text-sm text-gray-600">{info.group_name}</p>
-        <p className="text-lg font-bold">지금은 체크 시간이 아니에요</p>
-        <p>
-          {nextOpensAt
-            ? `다음 체크는 ${formatSeoulDateTime(nextOpensAt)}부터예요`
-            : "예정된 회차가 없어요"}
-        </p>
-      </div>
+      <CheckCard groupName={info.group_name} title="출석 체크">
+        <ClosedMessage next={nextOpensAt ? formatSeoulDateTime(nextOpensAt) : null} />
+      </CheckCard>
     );
   }
 

@@ -49,3 +49,18 @@ export function formatCheckWindow(startsAt: Date) {
     open.ymd === close.ymd ? close.time : `다음 날 ${close.time}`;
   return `${open.time}~${closeLabel}`;
 }
+
+// 예: "12월 9일 (수)" — 회차 표의 날짜 칸
+export function formatSeoulDate(date: Date) {
+  const p = seoulParts(date);
+  const weekday = new Intl.DateTimeFormat("ko-KR", {
+    timeZone: TIME_ZONE,
+    weekday: "short",
+  }).format(date);
+  return `${p.month}월 ${p.day}일 (${weekday})`;
+}
+
+// 예: "20:30" — 회차 표의 시작 칸
+export function formatSeoulTime(date: Date) {
+  return seoulParts(date).time;
+}

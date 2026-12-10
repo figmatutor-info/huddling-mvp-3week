@@ -24,3 +24,52 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* ───────── 디자인 기준 토큰 (docs/design.md) ─────────
+   지금 화면이 쓰는 이름(background, foreground, rounded, text-sm 등)과 겹치지 않는 새 이름만 더한다.
+   그래서 이 블록을 더해도 기존 화면 모양은 바뀌지 않는다. /drafts 시안부터 이 토큰을 쓴다. */
+@theme {
+  /* 색 — 역할 이름 */
+  --color-primary: #02ddff;
+  --color-primary-pressed: #00b4d1;
+  --color-primary-soft: #0b353d;
+  --color-on-primary: #040d0f;
+  --color-bg: #070c0d;
+  --color-card: #141616;
+  --color-card-pressed: #1a1c1e;
+  --color-line: #21333a;
+  --color-line-strong: #5a7178;
+  --color-text: #f7fcfd;
+  --color-text-muted: #93a7ac;
+  --color-danger: #e06c6c;
+  --color-danger-soft: #262426;
+  --color-disabled-bg: #1a2a2e;
+
+  /* 글꼴 (글꼴 파일은 /drafts 레이아웃에서만 불러온다) */
+  --font-suit: "SUIT Variable", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+
+  /* 글자 크기 5단계 — 크기와 행간을 같이 */
+  --text-number: 36px;
+  --text-number--line-height: 1.2;
+  --text-title: 24px;
+  --text-title--line-height: 1.3;
+  --text-heading: 18px;
+  --text-heading--line-height: 1.5;
+  --text-body: 16px;
+  --text-body--line-height: 1.5;
+  --text-small: 14px;
+  --text-small--line-height: 1.5;
+
+  /* 모서리 */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-control: 12px; /* 버튼·칩·입력칸이 함께 쓰는 모서리 */
+
+  /* 버튼·입력칸이 함께 쓰는 높이 (h-control) */
+  --spacing-control: 52px;
+
+  /* 화면 폭 */
+  --container-member: 480px;
+  --container-operator: 960px;
+}

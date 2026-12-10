@@ -1,25 +1,24 @@
+// 운영자 로그인 (시안 A — 가운데 카드)
 import { Suspense } from "react";
-import { LoginForm } from "./login-form";
+import { DarkScreen } from "../_ui/ui";
+import { LoginCard } from "./login-form";
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-col gap-4 p-6">
-      <h1 className="text-xl font-bold">운영자 로그인</h1>
-      <p className="text-sm text-gray-600">
-        이메일을 넣으면 로그인 링크를 메일로 보내 드려요.
-      </p>
-      <Suspense fallback={<p>불러오는 중…</p>}>
-        <LoginFormWithError searchParams={searchParams} />
-      </Suspense>
-    </main>
+    <DarkScreen className="justify-center gap-6 pt-12 pb-8">
+      <header className="flex flex-col gap-1 text-center">
+        <h1 className="text-title font-bold">운영자 로그인</h1>
+        <p className="text-small text-text-muted">
+          비밀번호 없이, 메일로 온 링크를 누르면 로그인돼요
+        </p>
+      </header>
+      <section className="flex flex-col gap-5 rounded-lg bg-card p-5">
+        <Suspense fallback={<p className="text-small text-text-muted">불러오는 중…</p>}>
+          {searchParams.then(({ error }) => (
+            <LoginCard linkError={error === "link"} />
+          ))}
+        </Suspense>
+      </section>
+    </DarkScreen>
   );
-}
-
-async function LoginFormWithError({
-  searchParams,
-}: {
-  searchParams: PageProps<"/login">["searchParams"];
-}) {
-  const { error } = await searchParams;
-  return <LoginForm linkError={error === "link"} />;
 }

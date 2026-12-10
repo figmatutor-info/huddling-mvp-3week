@@ -8,6 +8,8 @@ import {
   type ReturningCheckState,
 } from "./returning-actions";
 import { ReturningCheckForm } from "./returning-check-form";
+import { CheckCard } from "./check-card";
+import { ResultScreen } from "../../_ui/ui";
 
 export type ReturningMember = {
   memberName: string;
@@ -38,38 +40,38 @@ export function CheckPanel({
     FormData
   >(checkInReturningMember, { status: "idle" });
 
+  const title = `${sessionLabel} 출석 체크`;
+  const resultDesc = `${groupName} · ${sessionLabel}`;
+
   // 체크 완료: 이것만 보여 준다(D11)
   if (newState.status === "checked" || returnState.status === "checked") {
     return (
-      <p className="rounded border border-green-600 bg-green-50 p-4 text-lg text-green-800">
-        출석 체크됐어요
-      </p>
+      <CheckCard groupName={groupName} title={title}>
+        <ResultScreen title="출석 체크됐어요" desc={resultDesc} />
+      </CheckCard>
     );
   }
 
-  if (returning) {
-    return (
-      <div className="flex flex-col gap-1">
-        <p className="text-sm text-gray-600">{groupName}</p>
+  return (
+    <CheckCard groupName={groupName} title={title}>
+      {returning ? (
         <ReturningCheckForm
           token={token}
-          title={`${returning.memberName} 님, ${sessionLabel} 출석 체크`}
+          memberName={returning.memberName}
+          resultDesc={resultDesc}
           alreadyChecked={returning.alreadyChecked}
           state={returnState}
           formAction={returnAction}
           pending={returnPending}
         />
-      </div>
-    );
-  }
-
-  return (
-    <CheckInForm
-      token={token}
-      title={`${groupName} · ${sessionLabel} 출석 체크`}
-      state={newState}
-      formAction={newAction}
-      pending={newPending}
-    />
+      ) : (
+        <CheckInForm
+          token={token}
+          state={newState}
+          formAction={newAction}
+          pending={newPending}
+        />
+      )}
+    </CheckCard>
   );
 }
