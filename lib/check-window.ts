@@ -49,3 +49,21 @@ export function formatCheckWindow(startsAt: Date) {
     open.ymd === close.ymd ? close.time : `다음 날 ${close.time}`;
   return `${open.time}~${closeLabel}`;
 }
+
+// 입력값 모양의 한국 날짜·시각. 예: { date: "2026-12-09", time: "20:30" }
+export function toSeoulInputs(date: Date) {
+  const p = seoulParts(date);
+  const [y, m, d] = p.ymd.split("-");
+  return { date: `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`, time: p.time };
+}
+
+// 다음 회차의 처음 고른 값: 지난 회차 + 1주(같은 요일·시각). 그날이 이미 지났으면 다음 주로 넘긴다.
+// 회차가 없으면 오늘 20:00.
+export function suggestNextSession(lastStartsAt: Date | null, now: Date) {
+  const today = toSeoulInputs(now).date;
+  if (!lastStartsAt) return { date: today, time: "20:00", today };
+  const WEEK = 7 * 24 * 60 * MINUTE;
+  let next = new Date(lastStartsAt.getTime() + WEEK);
+  while (toSeoulInputs(next).date < today) next = new Date(next.getTime() + WEEK);
+  return { ...toSeoulInputs(next), today };
+}

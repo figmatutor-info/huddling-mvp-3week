@@ -1,27 +1,40 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
-import { formatCheckWindow, formatSeoulDateTime } from "@/lib/check-window";
+import { formatCheckWindow, formatSeoulDateTime, getCheckWindow, suggestNextSession, toSeoulInputs } from "@/lib/check-window";
+import {
+  CopyField,
+  LabeledSection,
+  Muted,
+  Loading,
+  Notice,
+  Page,
+  PageHeader,
+  Screen,
+  SessionList,
+  type SessionStatus,
+} from "@/app/_components/ui";
 import { CopyButton } from "./copy-button";
-import { CreateSessionForm } from "./create-session-form";
+import { CreateSessionSheet } from "./create-session-sheet";
+import { GroupTabs } from "./group-tabs";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const BACK = { href: "/groups", label: "내 정기 모임" };
+
+// 정기 모임 상세 · 회차 정보 보기
+// 순서: 뒤로 가기 → 모임 이름 → [회차 정보 | 출석 현황] → 출석 링크 → 회차 N개 (+ 다음 회차 버튼, 바텀시트) → 회차 목록
 export default function GroupPage({ params }: PageProps<"/groups/[groupId]">) {
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-col gap-4 p-6">
-      <Link href="/groups" className="text-sm text-gray-600 underline">
-        ← 내 정기 모임
-      </Link>
-      <Suspense fallback={<p>불러오는 중…</p>}>
+    <Page>
+      <Suspense fallback={<Loading />}>
         {params.then(({ groupId }) => (
           <GroupDetail groupId={groupId} />
         ))}
       </Suspense>
-    </main>
+    </Page>
   );
 }
 
@@ -43,93 +56,97 @@ async function GroupDetail({ groupId }: { groupId: string }) {
 
   if (error) {
     return (
-      <p role="alert" className="text-red-700">
-        모임을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요.
-      </p>
+      <Screen>
+        <PageHeader back={BACK} title="모임" />
+        <Notice tone="error">모임을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요.</Notice>
+      </Screen>
     );
   }
   if (!group) return <NotAllowed />;
 
-  const checkUrl = `${await getOrigin()}/c/${group.check_token}`;
-
-  return (
-    <>
-      <h1 className="text-xl font-bold">{group.name}</h1>
-      <p className="text-sm text-gray-700">
-        {group.completion_min
-          ? `${group.completion_min}회 이상 출석하면 완주`
-          : "완주 기준 없음"}
-      </p>
-      <Link
-        href={`/groups/${group.id}/attendance`}
-        className="self-start rounded border border-gray-400 px-3 py-1"
-      >
-        출석 현황 보기
-      </Link>
-      <section className="flex flex-col gap-2 rounded border border-gray-300 p-3">
-        <h2 className="font-medium">출석 링크</h2>
-        <p className="text-sm text-gray-600">
-          멤버에게 공지할 때 이 링크를 함께 보내 주세요. 매주 같은 링크예요.
-        </p>
-        <p
-          data-testid="check-url"
-          className="break-all rounded bg-gray-100 p-2 font-mono text-sm"
-        >
-          {checkUrl}
-        </p>
-        <CopyButton text={checkUrl} />
-      </section>
-      <section className="flex flex-col gap-3 rounded border border-gray-300 p-3">
-        <h2 className="font-medium">회차</h2>
-        <CreateSessionForm groupId={group.id} />
-        <SessionList groupId={group.id} />
-      </section>
-    </>
-  );
-}
-
-// 회차 목록. 그 모임의 운영자만 볼 수 있다(DB 권한, RLS).
-// 모임에는 기수가 없다(D3). 회차는 모임 안 번호(1회차, 2회차…)만 가진다.
-async function SessionList({ groupId }: { groupId: string }) {
-  const supabase = await createClient();
-  const { data: sessions, error } = await supabase
+  // 회차 목록. 그 모임의 운영자만 볼 수 있다(DB 권한, RLS).
+  // 모임에는 기수가 없다(D3). 회차는 모임 안 번호(1회차, 2회차…)만 가진다.
+  const { data: sessions, error: sessionsError } = await supabase
     .from("sessions")
     .select("id, number, starts_at")
-    .eq("group_id", groupId)
+    .eq("group_id", group.id)
     .order("number", { ascending: true });
 
-  if (error) {
-    return (
-      <p role="alert" className="text-red-700">
-        회차를 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요.
-      </p>
-    );
-  }
+  const checkUrl = `${await getOrigin()}/c/${group.check_token}`;
+  const last = sessions?.at(-1);
+  // 바텀시트에 처음 골라 둘 날짜·시각: 지난 회차 + 1주
+  const now = new Date();
+  const suggested = suggestNextSession(last ? new Date(last.starts_at) : null, now);
 
-  if (sessions.length === 0) {
-    return <p className="text-gray-600">아직 회차가 없어요</p>;
-  }
+  // 회차 상태 (D6 체크 시간 = 시작 30분 전 ~ 3시간 뒤)
+  // 종료: 체크 시간이 지남 → 진행: 체크 시간 안 → 오늘: 한국 날짜로 오늘 → 예정: 그 뒤 날짜
+  const todaySeoul = toSeoulInputs(now).date;
+  const statusOf = (startsAt: Date): SessionStatus => {
+    const { opensAt, closesAt } = getCheckWindow(startsAt);
+    if (now > closesAt) return "ended";
+    if (now >= opensAt) return "live";
+    if (toSeoulInputs(startsAt).date === todaySeoul) return "today";
+    return "upcoming";
+  };
 
   return (
-    <ul className="flex flex-col divide-y divide-gray-200 rounded border border-gray-200">
-      {sessions.map((session) => {
-        const startsAt = new Date(session.starts_at);
-        return (
-          <li key={session.id} className="p-2">
-            {session.number}회차 · {formatSeoulDateTime(startsAt)} · 체크 시간{" "}
-            {formatCheckWindow(startsAt)}
-          </li>
-        );
-      })}
-    </ul>
+    <Screen>
+      <PageHeader
+        back={BACK}
+        title={group.name}
+        description={group.completion_min ? `${group.completion_min}회 이상 출석하면 완주` : "완주 기준 없음"}
+      />
+
+      <GroupTabs groupId={group.id} current="sessions" />
+
+      <LabeledSection label="출석 링크 · 매주 같은 링크예요">
+        <CopyField value={checkUrl}>
+          <CopyButton text={checkUrl} />
+        </CopyField>
+        <Muted>멤버에게 공지할 때 이 링크를 함께 보내 주세요.</Muted>
+      </LabeledSection>
+
+      <LabeledSection
+        label={`회차 ${sessions?.length ?? 0}개`}
+        action={
+          <CreateSessionSheet
+            groupId={group.id}
+            nextNumber={(last?.number ?? 0) + 1}
+            defaultDate={suggested.date}
+            defaultTime={suggested.time}
+            today={suggested.today}
+          />
+        }
+      >
+        {sessionsError ? (
+          <Notice tone="error">회차를 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요.</Notice>
+        ) : sessions.length === 0 ? (
+          <Notice>아직 회차가 없어요. 오른쪽 위 버튼으로 첫 회차를 만들어 주세요.</Notice>
+        ) : (
+          <SessionList
+            sessions={sessions.map((s) => {
+              const startsAt = new Date(s.starts_at);
+              return {
+                id: s.id,
+                number: s.number,
+                when: formatSeoulDateTime(startsAt),
+                window: formatCheckWindow(startsAt),
+                status: statusOf(startsAt),
+              };
+            })}
+          />
+        )}
+      </LabeledSection>
+    </Screen>
   );
 }
 
 function NotAllowed() {
   return (
-    <p className="rounded border border-red-600 bg-red-50 p-3 text-red-800">
-      볼 수 없는 모임이에요
-    </p>
+    <Screen>
+      <PageHeader back={BACK} title="모임" />
+      <Notice tone="error">볼 수 없는 모임이에요</Notice>
+    </Screen>
   );
 }
 

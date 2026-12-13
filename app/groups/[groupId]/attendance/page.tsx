@@ -1,5 +1,4 @@
-import { Suspense } from "react";
-import Link from "next/link";
+import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { formatSeoulDateTime } from "@/lib/check-window";
@@ -7,6 +6,18 @@ import {
   summarizeAttendance,
   type AttendanceRecord,
 } from "@/lib/attendance-summary";
+import {
+  AttendanceTable,
+  Loading,
+  Muted,
+  Notice,
+  Page,
+  PageHeader,
+  Screen,
+  Stat,
+  StatGrid,
+} from "@/app/_components/ui";
+import { GroupTabs } from "../group-tabs";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -17,16 +28,18 @@ export default function AttendancePage({
   params,
 }: PageProps<"/groups/[groupId]/attendance">) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
-      <Suspense fallback={<p>불러오는 중…</p>}>
+    <Page>
+      <Suspense fallback={<Loading />}>
         {params.then(({ groupId }) => (
           <AttendanceContent groupId={groupId} />
         ))}
       </Suspense>
-    </main>
+    </Page>
   );
 }
 
+// 정기 모임 상세 · 출석 현황 보기
+// 순서: 뒤로 가기 → 모임 이름 → [회차 정보 | 출석 현황] → 숫자 요약 카드 → 출석 표 (design.md 6-2, 6-3)
 async function AttendanceContent({ groupId }: { groupId: string }) {
   // proxy.ts가 먼저 막지만, 화면에서도 한 번 더 확인한다.
   const user = await getCurrentUser();
@@ -46,15 +59,15 @@ async function AttendanceContent({ groupId }: { groupId: string }) {
 
   const completionMin: number | null = group.completion_min ?? null;
 
+  // 회차 정보 보기와 같은 머리 (같은 화면의 다른 칸처럼 보이게)
   const header = (
     <>
-      <Link href={`/groups/${group.id}`} className="text-sm text-gray-600 underline">
-        ← {group.name}
-      </Link>
-      <h1 className="text-xl font-bold">{group.name} 출석 현황</h1>
-      <p className="text-sm text-gray-700">
-        {completionMin ? `${completionMin}회 이상 출석하면 완주` : "완주 기준 없음"}
-      </p>
+      <PageHeader
+        back={{ href: "/groups", label: "내 정기 모임" }}
+        title={group.name}
+        description={completionMin ? `${completionMin}회 이상 출석하면 완주` : "완주 기준 없음"}
+      />
+      <GroupTabs groupId={group.id} current="attendance" />
     </>
   );
 
@@ -63,14 +76,14 @@ async function AttendanceContent({ groupId }: { groupId: string }) {
     .select("id, number, starts_at")
     .eq("group_id", group.id)
     .order("number", { ascending: true });
-  if (sessionsError) return <>{header}<LoadError /></>;
+  if (sessionsError) return <LoadError header={header} />;
 
   if (sessions.length === 0) {
     return (
-      <>
+      <Screen>
         {header}
-        <p className="text-gray-600">아직 회차가 없어요. 모임 화면에서 회차를 먼저 만들어 주세요.</p>
-      </>
+        <Notice>아직 회차가 없어요. 회차 정보에서 회차를 먼저 만들어 주세요.</Notice>
+      </Screen>
     );
   }
 
@@ -80,7 +93,7 @@ async function AttendanceContent({ groupId }: { groupId: string }) {
     .from("attendances")
     .select("session_id, member_id, members(name, cohort_number)")
     .in("session_id", sessions.map((s) => s.id));
-  if (attendancesError) return <>{header}<LoadError /></>;
+  if (attendancesError) return <LoadError header={header} />;
 
   const records: AttendanceRecord[] = attendances.map((a) => {
     // 출석 한 줄에 멤버는 한 명이다. 타입 정보가 없어 목록 모양으로도 올 수 있어 둘 다 받는다.
@@ -101,86 +114,69 @@ async function AttendanceContent({ groupId }: { groupId: string }) {
 
   if (summary.attendedMembers === 0) {
     return (
-      <>
+      <Screen>
         {header}
-        <p className="rounded border border-dashed border-gray-400 p-4 text-gray-600">
-          이 모임에는 아직 출석이 없어요
-        </p>
-      </>
+        <Notice>이 모임에는 아직 출석이 없어요</Notice>
+      </Screen>
     );
   }
 
+  const hasCompletion = summary.completedMembers !== null;
+
   return (
-    <>
+    <Screen>
       {header}
 
-      <p className="rounded border border-gray-300 bg-gray-50 p-3 font-medium">
-        {summary.completedMembers !== null
-          ? `완주 ${summary.completedMembers}명 / 출석한 멤버 ${summary.attendedMembers}명 · 완주율 ${summary.completionRate}%`
-          : `출석한 멤버 ${summary.attendedMembers}명`}
-      </p>
-      <p className="text-sm text-gray-600">열 때마다 지금 기록으로 다시 계산해요.</p>
+      {/* 숫자 요약 (design.md 6-2): 완주 기준이 없으면 출석한 멤버만 */}
+      {hasCompletion ? (
+        <StatGrid columns={3}>
+          <Stat label="완주" value={summary.completedMembers} unit="명" />
+          <Stat label="출석한 멤버" value={summary.attendedMembers} unit="명" />
+          <Stat label="완주율" value={summary.completionRate} unit="%" />
+        </StatGrid>
+      ) : (
+        <StatGrid columns={1}>
+          <Stat label="출석한 멤버" value={summary.attendedMembers} unit="명" />
+        </StatGrid>
+      )}
 
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-center">
-          <thead>
-            <tr className="border-b border-gray-300">
-              <th className="p-2 text-left">멤버</th>
-              <th className="p-2">기수</th>
-              {sessions.map((s) => (
-                <th key={s.id} className="p-2">
-                  <div>{s.number}회차</div>
-                  <div className="text-xs font-normal text-gray-500">
-                    {formatSeoulDateTime(new Date(s.starts_at))}
-                  </div>
-                </th>
-              ))}
-              <th className="p-2">출석</th>
-            </tr>
-          </thead>
-          <tbody>
-            {summary.rows.map((row) => (
-              <tr key={row.memberId} className="border-b border-gray-200">
-                <td className="p-2 text-left">{row.memberName}</td>
-                <td className="p-2 text-sm">
-                  {row.memberCohort ? `${row.memberCohort}기` : (
-                    <span className="text-gray-400">기수 없음</span>
-                  )}
-                </td>
-                {row.attended.map((came, i) => (
-                  <td key={i} className="p-2" aria-label={came ? "출석" : "결석"}>
-                    {came ? "○" : ""}
-                  </td>
-                ))}
-                <td className="p-2 whitespace-nowrap">
-                  {row.count}회
-                  {row.completed && (
-                    <span className="ml-2 rounded bg-green-100 px-2 py-0.5 text-green-800">
-                      완주
-                    </span>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="flex flex-col gap-2">
+        <AttendanceTable
+          rows={summary.rows.map((row) => ({
+            id: row.memberId,
+            name: row.memberName,
+            cohort: row.memberCohort,
+            marks: row.attended,
+            count: row.count,
+            completed: row.completed,
+          }))}
+          // 회차 칸에 마우스를 올리면 날짜가 보인다
+          sessions={sessions.map((s) => ({
+            number: s.number,
+            hint: formatSeoulDateTime(new Date(s.starts_at)),
+          }))}
+          showCompletion={hasCompletion}
+        />
+        <Muted>열 때마다 지금 기록으로 다시 계산해요.</Muted>
       </div>
-    </>
+    </Screen>
   );
 }
 
 function NotAllowed() {
   return (
-    <p className="rounded border border-red-600 bg-red-50 p-3 text-red-800">
-      볼 수 없는 모임이에요
-    </p>
+    <Screen>
+      <PageHeader back={{ href: "/groups", label: "내 정기 모임" }} title="출석 현황" />
+      <Notice tone="error">볼 수 없는 모임이에요</Notice>
+    </Screen>
   );
 }
 
-function LoadError() {
+function LoadError({ header }: { header: ReactNode }) {
   return (
-    <p role="alert" className="text-red-700">
-      출석 현황을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요.
-    </p>
+    <Screen>
+      {header}
+      <Notice tone="error">출석 현황을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요.</Notice>
+    </Screen>
   );
 }
