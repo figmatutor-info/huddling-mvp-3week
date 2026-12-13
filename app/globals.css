@@ -1,26 +1,77 @@
 @import "tailwindcss";
 
+/*
+ * 색 토큰 (docs/design.md 2장). 사이트 전체가 이 값을 쓴다.
+ * 부품(app/_components/ui.tsx)은 bg-(--c-surface)처럼 클래스로 부른다.
+ * 값을 바꾸면 design.md도 같이 고친다.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --c-bg: #ffffff;
+  --c-surface: #f3f5f6; /* 카드 바탕(면) */
+  --c-surfacePressed: #e6eaec; /* surface를 누르고 있을 때 */
+  --c-text: #001114;
+  --c-muted: #5b6b70; /* 흐린 글자 */
+  --c-primary: #02ddff; /* 바탕으로만 쓴다 */
+  --c-primaryPressed: #00c2e0;
+  --c-onPrimary: #001114;
+  --c-absent: #7f8c90; /* 결석 동그라미 선, 입력칸 선 */
+  --c-danger: #c4261a; /* 시스템 색 [가정] */
+  --c-dangerSoft: #fef3f2; /* 오류 안내 상자 바탕 */
+  --c-success: #067647;
+  --c-disabledBg: #e6eaec;
+  --c-disabledText: #8a979b;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: "SUIT Variable", "SUIT", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* 밝은 화면 하나만 쓴다. 휴대폰이 어두운 화면이어도 흰 바탕을 유지한다 */
+html {
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--c-bg);
+  color: var(--c-text);
+  font-family: var(--font-sans);
+}
+
+/* 결과 알림(토스트): 3초 보여 준 뒤 0.3초 동안 사라진다 (design.md 5-8) */
+@keyframes toast-out {
+  0%,
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* 바텀시트 (design.md 5-14): 뒤 화면을 어둡게 덮고, 시트는 아래에서 올라온다 */
+.sheet::backdrop {
+  background: rgb(0 17 20 / 0.4); /* text 색 40% */
+}
+.sheet[open] {
+  animation: sheet-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet[open] {
+    animation: none;
+  }
+}
+
+/* 휠 (design.md 5-18): 스크롤 막대를 숨기고, 위아래 끝은 흐려지게 한다 */
+.wheel {
+  scrollbar-width: none;
+  mask-image: linear-gradient(to bottom, transparent, #000 35%, #000 65%, transparent);
+}
+.wheel::-webkit-scrollbar {
+  display: none;
 }

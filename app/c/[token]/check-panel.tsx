@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { ResultHero } from "@/app/_components/ui";
 import { checkInNewMember, type CheckInState } from "./actions";
 import { CheckInForm } from "./check-in-form";
 import {
@@ -38,35 +39,31 @@ export function CheckPanel({
     FormData
   >(checkInReturningMember, { status: "idle" });
 
-  // 체크 완료: 이것만 보여 준다(D11)
+  // 체크 완료: 이것만 보여 준다(D11). 큰 ✓로 끝났음을 알린다 (design.md 5-8 [가정])
   if (newState.status === "checked" || returnState.status === "checked") {
-    return (
-      <p className="rounded border border-green-600 bg-green-50 p-4 text-lg text-green-800">
-        출석 체크됐어요
-      </p>
-    );
+    return <ResultHero title="출석 체크됐어요" description={`${groupName} · ${sessionLabel}`} />;
   }
 
   if (returning) {
     return (
-      <div className="flex flex-col gap-1">
-        <p className="text-sm text-gray-600">{groupName}</p>
-        <ReturningCheckForm
-          token={token}
-          title={`${returning.memberName} 님, ${sessionLabel} 출석 체크`}
-          alreadyChecked={returning.alreadyChecked}
-          state={returnState}
-          formAction={returnAction}
-          pending={returnPending}
-        />
-      </div>
+      <ReturningCheckForm
+        token={token}
+        groupName={groupName}
+        sessionLabel={sessionLabel}
+        memberName={returning.memberName}
+        alreadyChecked={returning.alreadyChecked}
+        state={returnState}
+        formAction={returnAction}
+        pending={returnPending}
+      />
     );
   }
 
   return (
     <CheckInForm
       token={token}
-      title={`${groupName} · ${sessionLabel} 출석 체크`}
+      groupName={groupName}
+      sessionLabel={sessionLabel}
       state={newState}
       formAction={newAction}
       pending={newPending}

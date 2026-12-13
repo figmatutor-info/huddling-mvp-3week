@@ -3,18 +3,20 @@ import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { formatSeoulDateTime, getCheckWindow } from "@/lib/check-window";
 import { MEMBER_DEVICE_COOKIE, hashDeviceToken } from "@/lib/member-device";
+import { Loading, Notice, Page, PageHeader } from "@/app/_components/ui";
 import { CheckPanel, type ReturningMember } from "./check-panel";
 
 // 멤버가 여는 출석 체크 화면. 로그인이 필요 없다(D1).
 export default function CheckPage({ params }: PageProps<"/c/[token]">) {
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-col gap-4 p-6">
-      <Suspense fallback={<p>불러오는 중…</p>}>
+    // 화면 높이를 꽉 채워서 핵심 버튼이 화면 아래에 오게 한다
+    <Page fill>
+      <Suspense fallback={<Loading />}>
         {params.then(({ token }) => (
           <CheckContent token={token} />
         ))}
       </Suspense>
-    </main>
+    </Page>
   );
 }
 
@@ -31,21 +33,13 @@ async function CheckContent({ token }: { token: string }) {
   });
 
   if (error) {
-    return (
-      <p role="alert" className="text-red-700">
-        화면을 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.
-      </p>
-    );
+    return <Notice tone="error">화면을 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.</Notice>;
   }
 
   const info = data as CheckPageInfo;
 
   if (info.status === "invalid") {
-    return (
-      <p className="rounded border border-red-600 bg-red-50 p-4 text-red-800">
-        없는 출석 링크예요
-      </p>
-    );
+    return <Notice tone="error">없는 출석 링크예요</Notice>;
   }
 
   if (info.status === "closed") {
@@ -54,15 +48,13 @@ async function CheckContent({ token }: { token: string }) {
       ? getCheckWindow(new Date(info.next_starts_at)).opensAt
       : null;
     return (
-      <div className="flex flex-col gap-2 rounded border border-gray-400 p-4">
-        <p className="text-sm text-gray-600">{info.group_name}</p>
-        <p className="text-lg font-bold">지금은 체크 시간이 아니에요</p>
-        <p>
-          {nextOpensAt
-            ? `다음 체크는 ${formatSeoulDateTime(nextOpensAt)}부터예요`
-            : "예정된 회차가 없어요"}
-        </p>
-      </div>
+      <PageHeader
+        eyebrow={info.group_name}
+        title="지금은 체크 시간이 아니에요"
+        description={
+          nextOpensAt ? `다음 체크는 ${formatSeoulDateTime(nextOpensAt)}부터예요` : "예정된 회차가 없어요"
+        }
+      />
     );
   }
 
