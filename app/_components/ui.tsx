@@ -96,9 +96,12 @@ export function ErrorText({ children }: { children: ReactNode }) {
 // ══════════════════════════════════════════════════════
 
 // 화면 틀: 가운데 480 폭, 좌우 20, 위에서 아래로 24 간격
-export function Page({ children, fill }: { children: ReactNode; fill?: boolean }) {
+// wide: PC(1024 이상)에서 폭 1120(container-wide)으로 넓히고, 위아래 여백·간격은 안쪽(SceneStack 등)이 맡는다 (랜딩)
+export function Page({ children, fill, wide }: { children: ReactNode; fill?: boolean; wide?: boolean }) {
   return (
-    <main className={`mx-auto flex w-full max-w-[480px] flex-col gap-6 px-5 pt-8 pb-12 ${fill ? "flex-1" : ""}`}>
+    <main
+      className={`mx-auto flex w-full max-w-[480px] flex-col gap-6 px-5 pt-8 pb-12 ${fill ? "flex-1" : ""} ${wide ? "lg:max-w-wide lg:gap-0 lg:py-0" : ""}`}
+    >
       {children}
     </main>
   );
@@ -192,10 +195,10 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "error"; c
   );
 }
 
-// 화면 아래에 떠 있는 버튼 줄: 내려도 늘 보인다 (랜딩의 시작하기). 위에 surface 1px 선으로 나눈다 (바텀시트 아래쪽과 같은 규칙)
+// 화면 아래에 떠 있는 버튼 줄: 내려도 늘 보인다 (랜딩의 시작하기). PC(1024 이상)에서는 숨기고 PcActions를 쓴다. 위에 surface 1px 선으로 나눈다 (바텀시트 아래쪽과 같은 규칙)
 export function StickyActions({ children }: { children: ReactNode }) {
   return (
-    <div className="sticky bottom-0 z-10 -mx-5 mt-auto -mb-12 flex flex-col gap-2 border-t border-(--c-surface) bg-(--c-bg) px-5 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
+    <div className="sticky bottom-0 z-10 -mx-5 mt-auto -mb-12 flex flex-col gap-2 lg:hidden border-t border-(--c-surface) bg-(--c-bg) px-5 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
       {children}
     </div>
   );
@@ -203,20 +206,34 @@ export function StickyActions({ children }: { children: ReactNode }) {
 
 // 장면 하나: 누가(뱃지) → 제목 18 → 설명 → 미리보기 (랜딩에서 누가 어떻게 쓰는지 보여 줄 때)
 // description: 문장마다 한 줄 (배열 한 칸 = 한 줄)
-export function Scene({ who, title, description, children }: { who: Role; title: string; description: string[]; children: ReactNode }) {
+// PC(1024 이상): 두 칸. 왼쪽 글(세로 가운데) · 오른쪽 미리보기, 사이 64(space-column). 제목 32(scene-title) · 설명 18(lead)
+// textRight: PC에서 글 칸을 오른쪽, 미리보기를 왼쪽에 둔다 (운영자 장면, 2026-12-14 사용자 말). 휴대폰 순서와 읽는 순서는 그대로
+export function Scene({
+  who,
+  title,
+  description,
+  textRight,
+  children,
+}: {
+  who: Role;
+  title: string;
+  description: string[];
+  textRight?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex flex-col items-start gap-2">
+    <section className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-center lg:gap-column">
+      <div className={`flex flex-col items-start gap-2 lg:gap-4 ${textRight ? "lg:order-last" : ""}`}>
         <RoleBadge role={who} />
-        <div className="flex flex-col gap-1">
-          <Subtitle>{title}</Subtitle>
-          <Muted>
+        <div className="flex flex-col gap-1 lg:gap-3">
+          <h2 className="text-[18px] leading-[1.5] font-semibold lg:text-scene-title lg:font-bold">{title}</h2>
+          <p className="text-[14px] text-(--c-muted) lg:text-lead">
             {description.map((line, i) => (
               <span key={i} className="block">
                 {line}
               </span>
             ))}
-          </Muted>
+          </p>
         </div>
       </div>
       {children}
@@ -226,16 +243,17 @@ export function Scene({ who, title, description, children }: { who: Role; title:
 
 // 장면 묶음 (랜딩): 장면 사이 80, 섹션 위아래도 80 (2026-12-14 사용자 말로 48 → 80)
 // 화면 틀(Page)이 위 32·아래 간격 24를 이미 주므로, 여기서 위 48·아래 56을 더해 둘 다 80으로 맞춘다
+// PC(1024 이상): 장면 사이·위아래 모두 120(space-scene). 이때 Page(wide)는 위아래 여백을 주지 않는다
 export function SceneStack({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col gap-20 pt-12 pb-14">{children}</div>;
+  return <div className="flex flex-col gap-20 pt-12 pb-14 lg:gap-scene lg:py-scene">{children}</div>;
 }
 
 // 히어로 띠 (랜딩 맨 위): 화면 끝에서 끝까지 주색 그라디언트 바탕(globals.css .hero-gradient)으로 아래 내용과 나눈다. 안쪽 폭은 화면 틀(Page)과 같다
-// 안의 글은 모두 가운데 정렬. 위 56·아래 44 (2026-12-14 사용자 말로 40·32의 1.4배, 아래는 44.8을 4 단위로 맞춤)
+// 안의 글은 모두 가운데 정렬. PC(1024 이상): 폭 1120, 위아래 120(space-hero). 위 56·아래 44 (2026-12-14 사용자 말로 40·32의 1.4배, 아래는 44.8을 4 단위로 맞춤)
 export function HeroBand({ children }: { children: ReactNode }) {
   return (
     <header className="hero-gradient w-full">
-      <div className="mx-auto flex w-full max-w-[480px] flex-col items-center gap-2 px-5 pt-14 pb-11 text-center">{children}</div>
+      <div className="mx-auto flex w-full max-w-[480px] flex-col items-center gap-2 px-5 pt-14 pb-11 text-center lg:max-w-wide lg:gap-3 lg:py-hero">{children}</div>
     </header>
   );
 }
@@ -268,6 +286,22 @@ export function PrimaryButton({
       {children}
     </button>
   );
+}
+
+// 랜딩 첫 화면의 "누구를 위한 건지" 한 줄: 휴대폰 14, PC(1024 이상) 20(lead) 흐리게
+export function HeroEyebrow({ children }: { children: ReactNode }) {
+  return <p className="text-[14px] text-(--c-muted) lg:text-lead">{children}</p>;
+}
+
+// 랜딩 첫 화면 제목: 휴대폰은 화면 제목(24)과 같고, PC(1024 이상)는 48(display)
+export function HeroTitle({ children }: { children: ReactNode }) {
+  return <h1 className="text-[24px] leading-[1.3] font-bold lg:text-display">{children}</h1>;
+}
+
+// PC(1024 이상)에서만 보이는 버튼 자리: 가운데, 폭 240(container-cta). 휴대폰에서는 StickyActions가 대신한다
+// className으로 위아래 여백만 더한다
+export function PcActions({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <div className={`hidden w-full justify-center lg:flex ${className}`}><div className="w-full max-w-cta">{children}</div></div>;
 }
 
 // 핵심 버튼 모양의 링크 (design.md 5-1): 다른 화면으로 넘어갈 때 쓴다 (예: 랜딩의 시작하기)

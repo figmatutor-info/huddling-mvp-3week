@@ -20,6 +20,39 @@
   --c-success: #067647;
   --c-disabledBg: #e6eaec;
   --c-disabledText: #8a979b;
+
+  /* 랜딩 휴대폰 목업 폭 (design.md 4-4 phone / phone-lg). landing-demos.tsx가 --phone-w를 읽는다 */
+  --w-phone: 240px;
+  --w-phoneLg: 300px;
+  --phone-w: var(--w-phone);
+}
+
+/* PC(1024 이상)에서는 목업을 크게 */
+@media (min-width: 64rem) {
+  :root {
+    --phone-w: var(--w-phoneLg);
+  }
+}
+
+/*
+ * PC 랜딩 토큰 (design.md 3-3 글자, 4-4 간격·폭). 1024 이상(lg:)에서만 쓴다.
+ * 예: lg:text-display, lg:gap-scene, lg:max-w-wide
+ */
+@theme {
+  --text-display: 48px;
+  --text-display--line-height: 1.25;
+  --text-scene-title: 32px;
+  --text-scene-title--line-height: 1.35;
+  --text-lead: 20px;
+  --text-lead--line-height: 1.6;
+
+  --spacing-hero: 120px;
+  --spacing-logo-lg: 36px; /* PC 랜딩 로고 높이 */
+  --spacing-scene: 120px;
+  --spacing-column: 64px;
+
+  --container-wide: 1120px;
+  --container-cta: 240px;
 }
 
 @theme inline {
