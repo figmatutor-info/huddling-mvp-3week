@@ -100,6 +100,8 @@ function DemoCursor({
   hidden: boolean;
 }) {
   const cursor = useRef<HTMLSpanElement>(null);
+  // 휴대폰 폭(PC/휴대폰)이 바뀌면 다시 그려서 아래에서 위치를 다시 잰다
+  usePhoneWidth();
 
   useEffect(() => {
     const box = area.current;
@@ -143,16 +145,36 @@ function DemoCursor({
 }
 
 // ── 휴대폰 틀 ──
-const PHONE_W = 240; // 휴대폰 폭
+const PHONE_W = 240; // 휴대폰 폭 기본값 (design.md 4-4 phone). 실제 값은 globals.css --phone-w를 읽는다
 const PHONE_LINE = 3; // 휴대폰 테두리 굵기
 const SCREEN_W = 375; // 화면 안 실제 폭
 const SCREEN_H = 812; // 화면 안 실제 높이
-const SCALE = (PHONE_W - PHONE_LINE * 2) / SCREEN_W;
-const PHONE_H = SCREEN_H * SCALE + PHONE_LINE * 2;
-const SHOWN_H = Math.round(PHONE_H * (2 / 3)); // 보이는 휴대폰 높이
 const PANEL_TOP = 20; // 틀 위 여백
+
+// 휴대폰 폭에 따라 줄이는 비율·휴대폰 높이·보이는 높이(위 2/3)를 계산한다
+function phoneSize(phoneW: number) {
+  const scale = (phoneW - PHONE_LINE * 2) / SCREEN_W;
+  const phoneH = SCREEN_H * scale + PHONE_LINE * 2;
+  return { scale, phoneH, shownH: Math.round(phoneH * (2 / 3)) };
+}
 // 화면 안에서 보이는 높이(실제 크기). 토스트를 보이는 아래쪽에 띄울 때 쓴다
-const SHOWN_SCREEN_H = (SHOWN_H - PHONE_LINE) / SCALE;
+// 휴대폰 폭이 바뀌어도 화면 안 기준으로는 거의 같아서(1px 안쪽 차이) 기본 폭으로 계산한다
+const SHOWN_SCREEN_H = (phoneSize(PHONE_W).shownH - PHONE_LINE) / phoneSize(PHONE_W).scale;
+
+// 지금 휴대폰 폭: globals.css의 --phone-w (휴대폰 240, PC 1024 이상 300). 화면 폭이 1024를 넘나들면 다시 읽는다
+const WIDE_QUERY = "(min-width: 64rem)";
+function subscribeWide(onChange: () => void) {
+  const mq = window.matchMedia(WIDE_QUERY);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+function usePhoneWidth() {
+  return useSyncExternalStore(
+    subscribeWide,
+    () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--phone-w")) || PHONE_W,
+    () => PHONE_W,
+  );
+}
 
 // surface 틀 + 어디서 보는 화면인지 한 줄 + 휴대폰(text 테두리, 둥근 모서리, 위 2/3만 보임)
 // children = 화면 안(실제 크기), cursor = 틀 위에 그리는 커서
@@ -167,18 +189,20 @@ function PhoneFrame({
   cursor: ReactNode;
   children: ReactNode;
 }) {
+  const phoneW = usePhoneWidth();
+  const { scale, phoneH, shownH } = phoneSize(phoneW);
   return (
     <figure className="flex flex-col rounded-[8px] bg-(--c-surface)">
       <figcaption className="px-3.5 pt-2 text-[12px] text-(--c-muted)">{label}</figcaption>
       {/* 진짜 화면이 아니므로 누르거나 키보드로 갈 수 없게 막는다(inert) */}
-      <div ref={area} inert className="relative overflow-hidden" style={{ height: SHOWN_H + PANEL_TOP }}>
+      <div ref={area} inert className="relative overflow-hidden" style={{ height: shownH + PANEL_TOP }}>
         <div
           className="absolute left-1/2 -translate-x-1/2 overflow-hidden rounded-[36px] border-(--c-text) bg-(--c-bg)"
-          style={{ top: PANEL_TOP, width: PHONE_W, height: PHONE_H, borderWidth: PHONE_LINE }}
+          style={{ top: PANEL_TOP, width: phoneW, height: phoneH, borderWidth: PHONE_LINE }}
         >
           <div
             className="relative origin-top-left overflow-hidden"
-            style={{ width: SCREEN_W, height: SCREEN_H, transform: `scale(${SCALE})` }}
+            style={{ width: SCREEN_W, height: SCREEN_H, transform: `scale(${scale})` }}
           >
             {/* 위 가운데 카메라 자리 */}
             <span aria-hidden className="absolute top-3 left-1/2 z-20 h-7 w-28 -translate-x-1/2 rounded-full bg-(--c-text)" />

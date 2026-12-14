@@ -1,7 +1,8 @@
 // 서비스 로고 CHECK!N (사용자가 준 check!n.svg, 2026-12-14).
 // 원본 색 #01090B 대신 글자색(currentColor)을 따른다. 기본은 text 색.
 // height만 주면 원본 비율(123:22)대로 폭이 정해진다.
-export function Logo({ height = 22 }: { height?: number }) {
+// className으로 화면 폭별 높이를 바꿀 수 있다 (예: lg:h-logo-lg lg:w-auto → PC에서 36, design.md 4-4)
+export function Logo({ height = 22, className = "" }: { height?: number; className?: string }) {
   return (
     <svg
       role="img"
@@ -9,7 +10,7 @@ export function Logo({ height = 22 }: { height?: number }) {
       height={height}
       width={(height * 123) / 22}
       viewBox="0 0 123 22"
-      className="shrink-0 fill-current text-(--c-text)"
+      className={`shrink-0 fill-current text-(--c-text) ${className}`}
     >
       <path d="M99.3555 20.9283L103.707 0.320312H108.827L114.299 11.2323L116.603 0.320312H122.619L118.267 20.9283H113.115L107.675 10.0483L105.371 20.9283H99.3555Z" />
       <path d="M93.6871 15.0403L95.4471 5.85631L96.5991 0.320312H102.615L101.463 5.85631L99.3191 15.0403H93.6871ZM92.1191 20.9283L93.0151 16.6723H99.2871L98.3911 20.9283H92.1191Z" />

@@ -1,12 +1,13 @@
 import {
   HeroBand,
+  HeroEyebrow,
+  HeroTitle,
   SceneStack,
-  Muted,
   Page,
+  PcActions,
   PrimaryLink,
   Scene,
   StickyActions,
-  Title,
 } from "@/app/_components/ui";
 import { Logo } from "@/app/_components/logo";
 import {
@@ -26,19 +27,25 @@ export default function LandingPage() {
     <>
       {/* 맨 위 히어로: 배경 띠로 아래 장면들과 나눈다 */}
       <HeroBand>
-        <Logo />
-        <Muted>온라인 정기 모임 운영자를 위한 출석 체크</Muted>
+        {/* PC에서는 로고 36·소개 20으로 키워 48 제목과 비율을 맞춘다 (design.md 6-5) */}
+        <Logo className="lg:mb-2 lg:h-logo-lg lg:w-auto" />
+        <HeroEyebrow>온라인 정기 모임 운영자를 위한 출석 체크</HeroEyebrow>
         {/* 한 줄에 다 안 들어가면 쉼표 뒤에서 줄을 바꾼다 (덩어리째 다음 줄로) */}
-        <Title>
+        <HeroTitle>
           <span className="inline-block">링크만 공유하면,</span>{" "}
           <span className="inline-block">출석부가 알아서 채워져요</span>
-        </Title>
+        </HeroTitle>
+        {/* PC에서만: 첫 화면에 시작하기 (휴대폰은 아래 고정 버튼) */}
+        <PcActions className="mt-6">
+          <PrimaryLink href="/groups">시작하기</PrimaryLink>
+        </PcActions>
       </HeroBand>
 
-      <Page fill>
+      <Page fill wide>
         <SceneStack>
           <Scene
             who="운영자"
+            textRight
             title="모임 만들고, 링크 하나만 공유하세요"
             description={["모임을 만들면 출석 링크가 바로 생겨요.", "단톡방에 한 번 공유하면 매주 같은 링크로 체크해요."]}
           >
@@ -55,6 +62,7 @@ export default function LandingPage() {
 
           <Scene
             who="운영자"
+            textRight
             title="완주자가 바로 보여요"
             description={["출석 현황 칸만 누르면 돼요.", "직접 세지 않아도 완주한 멤버에게 배지가 붙어 있어요."]}
           >
@@ -62,7 +70,7 @@ export default function LandingPage() {
           </Scene>
         </SceneStack>
 
-        {/* 내려도 늘 보인다. 로그인했으면 내 모임으로, 안 했으면 proxy.ts가 로그인 화면으로 보낸다 */}
+        {/* 휴대폰에서만(PC는 숨김): 내려도 늘 보인다. 로그인했으면 내 모임으로, 안 했으면 proxy.ts가 로그인 화면으로 보낸다 */}
         <StickyActions>
           <PrimaryLink href="/groups">시작하기</PrimaryLink>
         </StickyActions>
