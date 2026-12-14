@@ -75,3 +75,17 @@ body {
 .wheel::-webkit-scrollbar {
   display: none;
 }
+
+/* 랜딩 히어로 배경 (design.md 6-5 예외, 2026-12-14 사용자 요청):
+   주색 시안이 위 모서리에서 은은하게 번지는 애플풍 그라디언트.
+   글자는 그대로 text·muted 색이라, 주색은 옅게(가장 진한 곳 약 35%) 섞어 글자 대비를 지킨다. */
+.hero-gradient {
+  /* 색은 primary #02DDFF(2,221,255)·primaryPressed #00C2E0(0,194,224)에 투명도만 준 것.
+     color-mix(var(...))로 쓰면 그것을 모르는 옛 브라우저용 대체 값이 진한 주색이 되므로, 값을 직접 적는다 */
+  background-color: #ffffff;
+  background-image:
+    radial-gradient(55% 90% at 12% 0%, rgb(2 221 255 / 0.35), rgb(2 221 255 / 0) 70%),
+    radial-gradient(45% 80% at 92% 10%, rgb(0 194 224 / 0.28), rgb(0 194 224 / 0) 70%),
+    radial-gradient(60% 70% at 55% 100%, rgb(2 221 255 / 0.14), rgb(2 221 255 / 0) 75%),
+    linear-gradient(180deg, rgb(2 221 255 / 0.08), rgb(2 221 255 / 0));
+}

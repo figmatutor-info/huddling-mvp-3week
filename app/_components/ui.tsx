@@ -8,6 +8,8 @@ import type { ComponentProps, ReactNode } from "react";
 
 // 자주 쓰는 모양 묶음
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--c-text)";
+// 핵심 버튼 바탕 모양 (design.md 5-1): 높이 48, 주색 바탕, 검정 글자 16/600, 모서리 6
+const PRIMARY = `h-12 w-full rounded-[6px] bg-(--c-primary) text-[16px] font-semibold text-(--c-onPrimary) transition-[background-color,scale] ${FOCUS}`;
 // 보이는 높이 36, 누르는 범위 44 (칩·글자 버튼·뒤로 가기)
 const HIT_44 = "relative after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']";
 
@@ -190,6 +192,54 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "error"; c
   );
 }
 
+// 화면 아래에 떠 있는 버튼 줄: 내려도 늘 보인다 (랜딩의 시작하기). 위에 surface 1px 선으로 나눈다 (바텀시트 아래쪽과 같은 규칙)
+export function StickyActions({ children }: { children: ReactNode }) {
+  return (
+    <div className="sticky bottom-0 z-10 -mx-5 mt-auto -mb-12 flex flex-col gap-2 border-t border-(--c-surface) bg-(--c-bg) px-5 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
+      {children}
+    </div>
+  );
+}
+
+// 장면 하나: 누가(뱃지) → 제목 18 → 설명 → 미리보기 (랜딩에서 누가 어떻게 쓰는지 보여 줄 때)
+// description: 문장마다 한 줄 (배열 한 칸 = 한 줄)
+export function Scene({ who, title, description, children }: { who: Role; title: string; description: string[]; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-col items-start gap-2">
+        <RoleBadge role={who} />
+        <div className="flex flex-col gap-1">
+          <Subtitle>{title}</Subtitle>
+          <Muted>
+            {description.map((line, i) => (
+              <span key={i} className="block">
+                {line}
+              </span>
+            ))}
+          </Muted>
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+// 장면 묶음 (랜딩): 장면 사이 80, 섹션 위아래도 80 (2026-12-14 사용자 말로 48 → 80)
+// 화면 틀(Page)이 위 32·아래 간격 24를 이미 주므로, 여기서 위 48·아래 56을 더해 둘 다 80으로 맞춘다
+export function SceneStack({ children }: { children: ReactNode }) {
+  return <div className="flex flex-col gap-20 pt-12 pb-14">{children}</div>;
+}
+
+// 히어로 띠 (랜딩 맨 위): 화면 끝에서 끝까지 주색 그라디언트 바탕(globals.css .hero-gradient)으로 아래 내용과 나눈다. 안쪽 폭은 화면 틀(Page)과 같다
+// 안의 글은 모두 가운데 정렬. 위 56·아래 44 (2026-12-14 사용자 말로 40·32의 1.4배, 아래는 44.8을 4 단위로 맞춤)
+export function HeroBand({ children }: { children: ReactNode }) {
+  return (
+    <header className="hero-gradient w-full">
+      <div className="mx-auto flex w-full max-w-[480px] flex-col items-center gap-2 px-5 pt-14 pb-11 text-center">{children}</div>
+    </header>
+  );
+}
+
 // 화면 아래쪽에 붙는 버튼 묶음 (핵심 버튼 + 글자 버튼)
 export function BottomActions({ children }: { children: ReactNode }) {
   return <div className="mt-auto flex flex-col gap-2">{children}</div>;
@@ -213,10 +263,20 @@ export function PrimaryButton({
     <button
       type={type}
       disabled={disabled}
-      className={`h-12 w-full rounded-[6px] bg-(--c-primary) text-[16px] font-semibold text-(--c-onPrimary) transition-[background-color,scale] enabled:active:scale-[0.98] enabled:active:bg-(--c-primaryPressed) disabled:bg-(--c-disabledBg) disabled:text-(--c-disabledText) ${FOCUS}`}
+      className={`${PRIMARY} enabled:active:scale-[0.98] enabled:active:bg-(--c-primaryPressed) disabled:bg-(--c-disabledBg) disabled:text-(--c-disabledText)`}
     >
       {children}
     </button>
+  );
+}
+
+// 핵심 버튼 모양의 링크 (design.md 5-1): 다른 화면으로 넘어갈 때 쓴다 (예: 랜딩의 시작하기)
+// 모양·눌림은 PrimaryButton과 같다. 화면에 하나만 둔다
+export function PrimaryLink({ href, children }: { href: ComponentProps<typeof Link>["href"]; children: ReactNode }) {
+  return (
+    <Link href={href} className={`${PRIMARY} flex items-center justify-center active:scale-[0.98] active:bg-(--c-primaryPressed)`}>
+      {children}
+    </Link>
   );
 }
 
@@ -671,15 +731,30 @@ const SESSION_BADGE: Record<SessionStatus, { label: string; className: string }>
   ended: { label: "종료", className: "bg-(--c-surfacePressed) text-(--c-muted)" },
 };
 
+// 뱃지 모양 (design.md 5-7·5-16): 높이 24, 좌우 8, 글자 12/700, 모서리 6
+const BADGE_SHAPE = "inline-flex h-6 shrink-0 items-center gap-1 rounded-[6px] px-2 text-[12px] font-bold";
+
 export function SessionBadge({ status }: { status: SessionStatus }) {
   const { label, className } = SESSION_BADGE[status];
   return (
-    <span className={`inline-flex h-6 shrink-0 items-center gap-1 rounded-[6px] px-2 text-[12px] font-bold ${className}`}>
+    <span className={`${BADGE_SHAPE} ${className}`}>
       {/* 진행 중은 주색 점 하나로 '지금'을 한 번 더 알린다 */}
       {status === "live" && <span aria-hidden className="size-1.5 rounded-full bg-(--c-primary)" />}
       {label}
     </span>
   );
+}
+
+// 누가 쓰는지 뱃지 (랜딩 장면): 회차 상태 뱃지와 같은 모양·색 규칙을 빌려 쓴다
+// 운영자 = 검정 바탕 흰 글자, 멤버 = 흰 바탕 검정 글자 + text 1px 선. 주색은 쓰지 않는다
+export type Role = "운영자" | "멤버";
+const ROLE_BADGE: Record<Role, string> = {
+  운영자: "bg-(--c-text) text-(--c-bg)",
+  멤버: "bg-(--c-bg) text-(--c-text) ring-1 ring-(--c-text) ring-inset",
+};
+
+export function RoleBadge({ role }: { role: Role }) {
+  return <span className={`${BADGE_SHAPE} ${ROLE_BADGE[role]}`}>{role}</span>;
 }
 
 // 회차 목록: 카드 하나, 줄 사이 흰 선
@@ -745,13 +820,17 @@ export function AccountBar({ email, action }: { email: string; action: ReactNode
 
 // 결과 알림 (design.md 5-8): 화면 아래 검정 띠, 앞에 ✓. 3초 뒤 사라진다 (globals.css의 toast-out)
 // stay: 사라지지 않게 한다 (실험실에서 계속 보여 줄 때)
-export function Toast({ stay, children }: { stay?: boolean; children: ReactNode }) {
+// inline: 화면 아래에 띄우지 않고 그 자리에 둔다 (랜딩 미리보기 안). 저절로 사라지지 않는다
+export function Toast({ stay, inline, children }: { stay?: boolean; inline?: boolean; children: ReactNode }) {
+  const place = inline
+    ? "w-full"
+    : "fixed inset-x-0 bottom-6 z-10 mx-auto w-[calc(100%-40px)] max-w-[440px]";
+  const motion =
+    stay || inline ? "" : "animate-[toast-out_3.3s_ease_forwards] motion-reduce:animate-[toast-out_3.3s_step-end_forwards]";
   return (
     <div
       role="status"
-      className={`fixed inset-x-0 bottom-6 z-10 mx-auto flex h-12 w-[calc(100%-40px)] max-w-[440px] items-center gap-2 rounded-[8px] bg-(--c-text) px-4 text-[14px] font-medium text-(--c-bg) ${
-        stay ? "" : "animate-[toast-out_3.3s_ease_forwards] motion-reduce:animate-[toast-out_3.3s_step-end_forwards]"
-      }`}
+      className={`${place} flex h-12 items-center gap-2 rounded-[8px] bg-(--c-text) px-4 text-[14px] font-medium text-(--c-bg) ${motion}`}
     >
       <CheckIcon size={16} weight={2.5} />
       {children}
